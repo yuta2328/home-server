@@ -1,0 +1,120 @@
+terraform {
+  required_providers {
+    proxmox = {
+      source  = "bpg/proxmox"
+      version = "~> 0.123.1"
+    }
+  }
+}
+
+variable "endpoint" {
+  type = string
+}
+
+variable "node" {
+  type = string
+}
+
+variable "template_id" {
+  type = number
+}
+
+variable "datastore" {
+  type    = string
+  default = "local-lvm"
+}
+
+variable "bridge" {
+  type    = string
+  default = "vmbr0"
+}
+
+variable "ssh_public_key" {
+  type = string
+}
+
+variable "vm_ids" {
+  type = object({
+    web       = number
+    dev       = number
+    tailscale = number
+  })
+
+  validation {
+    condition     = length(distinct(values(var.vm_ids))) == length(var.vm_ids)
+    error_message = "Choose distinct Proxmox VM IDs for web, dev, and tailscale."
+  }
+}
+
+provider "proxmox" {
+  endpoint = var.endpoint
+}
+
+locals {
+  guests = {
+    web       = { cores = 2, memory = 4096, disk = 32 }
+    dev       = { cores = 4, memory = 8192, disk = 64 }
+    tailscale = { cores = 1, memory = 1024, disk = 16 }
+  }
+}
+
+resource "proxmox_virtual_environment_vm" "guest" {
+  for_each = local.guests
+
+  name      = each.key
+  node_name = var.node
+  vm_id     = var.vm_ids[each.key]
+  started   = true
+  on_boot   = true
+
+  clone {
+    vm_id        = var.template_id
+    full         = true
+    datastore_id = var.datastore
+  }
+
+  agent {
+    enabled = false
+  }
+
+  cpu {
+    cores = each.value.cores
+  }
+
+  memory {
+    dedicated = each.value.memory
+  }
+
+  disk {
+    interface    = "scsi0"
+    datastore_id = var.datastore
+    size         = each.value.disk
+  }
+
+  network_device {
+    bridge = var.bridge
+    model  = "virtio"
+  }
+
+  initialization {
+    datastore_id = var.datastore
+
+    ip_config {
+      ipv4 {
+        address = "dhcp"
+      }
+    }
+
+    user_account {
+      username = "yuta"
+      keys     = [trimspace(var.ssh_public_key)]
+    }
+  }
+}
+
+output "mac_addresses" {
+  description = "Guest MAC addresses for looking up or reserving DHCP leases."
+  value = {
+    for name, vm in proxmox_virtual_environment_vm.guest : name => vm.network_device[0].mac_address
+  }
+}
