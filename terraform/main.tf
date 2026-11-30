@@ -7,6 +7,15 @@ terraform {
   }
 }
 
+provider "proxmox" {
+  endpoint      = var.endpoint
+  random_vm_ids = true
+
+  ssh {
+    agent = true
+  }
+}
+
 variable "endpoint" {
   type = string
 }
@@ -15,8 +24,10 @@ variable "node" {
   type = string
 }
 
-variable "template_id" {
-  type = number
+variable "image_datastore" {
+  description = "File storage on the target node with Import and Snippets enabled."
+  type        = string
+  default     = "local"
 }
 
 variable "datastore" {
@@ -29,66 +40,39 @@ variable "bridge" {
   default = "vmbr0"
 }
 
-variable "ssh_public_key" {
-  type = string
+resource "proxmox_download_file" "ubuntu" {
+  node_name           = var.node
+  datastore_id        = var.image_datastore
+  content_type        = "import"
+  url                 = "https://cloud-images.ubuntu.com/releases/noble/release-20261017/ubuntu-24.04-server-cloudimg-amd64.img"
+  file_name           = "ubuntu-24.04-server-cloudimg-amd64-20261017.qcow2"
+  checksum_algorithm  = "sha256"
+  checksum            = "04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94"
+  overwrite_unmanaged = false
 }
 
-variable "vm_ids" {
-  type = object({
-    web       = number
-    dev       = number
-    tailscale = number
-  })
+resource "proxmox_virtual_environment_vm" "ubuntu_template" {
+  name       = "ubuntu-2404-template"
+  node_name  = var.node
+  template   = true
+  started    = false
+  on_boot    = false
+  boot_order = ["scsi0"]
 
-  validation {
-    condition     = length(distinct(values(var.vm_ids))) == length(var.vm_ids)
-    error_message = "Choose distinct Proxmox VM IDs for web, dev, and tailscale."
-  }
-}
-
-provider "proxmox" {
-  endpoint = var.endpoint
-}
-
-locals {
-  guests = {
-    web       = { cores = 2, memory = 4096, disk = 32 }
-    dev       = { cores = 4, memory = 8192, disk = 64 }
-    tailscale = { cores = 1, memory = 1024, disk = 16 }
-  }
-}
-
-resource "proxmox_virtual_environment_vm" "guest" {
-  for_each = local.guests
-
-  name      = each.key
-  node_name = var.node
-  vm_id     = var.vm_ids[each.key]
-  started   = true
-  on_boot   = true
-
-  clone {
-    vm_id        = var.template_id
-    full         = true
-    datastore_id = var.datastore
-  }
-
-  agent {
-    enabled = false
-  }
-
-  cpu {
-    cores = each.value.cores
-  }
-
-  memory {
-    dedicated = each.value.memory
+  operating_system {
+    type = "l26"
   }
 
   disk {
-    interface    = "scsi0"
     datastore_id = var.datastore
-    size         = each.value.disk
+    interface    = "scsi0"
+    import_from  = proxmox_download_file.ubuntu.id
+    size         = 8
+  }
+
+  initialization {
+    datastore_id = var.datastore
+    interface    = "ide2"
   }
 
   network_device {
@@ -96,25 +80,5 @@ resource "proxmox_virtual_environment_vm" "guest" {
     model  = "virtio"
   }
 
-  initialization {
-    datastore_id = var.datastore
-
-    ip_config {
-      ipv4 {
-        address = "dhcp"
-      }
-    }
-
-    user_account {
-      username = "yuta"
-      keys     = [trimspace(var.ssh_public_key)]
-    }
-  }
-}
-
-output "mac_addresses" {
-  description = "Guest MAC addresses for looking up or reserving DHCP leases."
-  value = {
-    for name, vm in proxmox_virtual_environment_vm.guest : name => vm.network_device[0].mac_address
-  }
+  serial_device {}
 }

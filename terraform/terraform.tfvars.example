@@ -1,12 +1,13 @@
-endpoint       = "https://pve.example.lan:8006/"
-node           = "pve"
-template_id    = 9000
-datastore      = "local-lvm"
-bridge         = "vmbr0"
-ssh_public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID6KAGyXi4hNr8Md9g8p8eBgN9rBHc+Hg/n46X7cSZQZ yuta@natsuiyutanoAir"
+endpoint        = "https://pve.example.lan:8006/"
+node            = "pve"
+image_datastore = "local"
+datastore       = "local-lvm"
+bridge          = "vmbr0"
+ssh_public_key  = ""
 
 vm_ids = {
   web       = 201
   dev       = 202
   tailscale = 203
+  db        = 204
 }
