@@ -6,8 +6,6 @@ bridge          = "vmbr0"
 ssh_public_key  = ""
 
 vm_ids = {
-  web       = 201
-  dev       = 202
-  tailscale = 203
-  db        = 204
+  web = 201
+  dev = 202
 }

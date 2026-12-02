@@ -4,10 +4,8 @@ variable "ssh_public_key" {
 
 variable "vm_ids" {
   type = object({
-    web       = number
-    dev       = number
-    tailscale = number
-    db        = number
+    web = number
+    dev = number
   })
 
   validation {
@@ -18,10 +16,8 @@ variable "vm_ids" {
 
 locals {
   guests = {
-    web       = { cores = 2, memory = 4096, disk = 32 }
-    dev       = { cores = 4, memory = 4096, disk = 64 }
-    tailscale = { cores = 1, memory = 1024, disk = 16 }
-    db        = { cores = 2, memory = 4096, disk = 64 }
+    web = { cores = 2, memory = 16384, disk = 32 }
+    dev = { cores = 4, memory = 32768, disk = 128 }
   }
 }
 
@@ -64,8 +60,7 @@ resource "proxmox_virtual_environment_vm" "guest" {
   }
 
   initialization {
-    datastore_id        = var.datastore
-    vendor_data_file_id = each.key == "db" ? proxmox_virtual_environment_file.mysql.id : null
+    datastore_id = var.datastore
 
     ip_config {
       ipv4 {
@@ -77,24 +72,6 @@ resource "proxmox_virtual_environment_vm" "guest" {
       username = "yuta"
       keys     = [trimspace(var.ssh_public_key)]
     }
-  }
-}
-
-resource "proxmox_virtual_environment_file" "mysql" {
-  node_name    = var.node
-  datastore_id = var.image_datastore
-  content_type = "snippets"
-
-  source_raw {
-    file_name = "home-server-db-${var.vm_ids.db}-mysql.yaml"
-    data      = <<-CLOUD_CONFIG
-      #cloud-config
-      package_update: true
-      packages:
-        - mysql-server
-      runcmd:
-        - [systemctl, enable, --now, mysql.service]
-    CLOUD_CONFIG
   }
 }
 

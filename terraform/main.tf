@@ -25,7 +25,7 @@ variable "node" {
 }
 
 variable "image_datastore" {
-  description = "File storage on the target node with Import and Snippets enabled."
+  description = "File storage on the target node with Import enabled."
   type        = string
   default     = "local"
 }
