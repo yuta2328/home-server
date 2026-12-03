@@ -41,7 +41,9 @@ resource "proxmox_virtual_environment_vm" "guest" {
   }
 
   cpu {
-    cores = each.value.cores
+    architecture = "x86_64"
+    cores        = each.value.cores
+    type         = "host"
   }
 
   memory {
