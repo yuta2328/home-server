@@ -14,6 +14,31 @@ variable "vm_ids" {
   }
 }
 
+variable "hdd" {
+  description = "Existing physical HDD to attach to one guest and mount on first boot."
+  type = object({
+    guest           = string
+    device          = string
+    filesystem_uuid = string
+    mount_point     = optional(string, "/data")
+  })
+  default = null
+}
+
+resource "proxmox_virtual_environment_file" "hdd_mount" {
+  for_each     = var.hdd == null ? {} : { (var.hdd.guest) = var.hdd }
+  content_type = "snippets"
+  datastore_id = var.image_datastore
+  node_name    = var.node
+
+  source_raw {
+    file_name = "vm-${var.vm_ids[each.key]}-hdd.yaml"
+    data = "#cloud-config\n${yamlencode({
+      mounts = [["UUID=${each.value.filesystem_uuid}", each.value.mount_point, "auto", "defaults,nofail", "0", "0"]]
+    })}"
+  }
+}
+
 locals {
   guests = {
     web = { cores = 2, memory = 16384, disk = 32 }
@@ -55,13 +80,26 @@ resource "proxmox_virtual_environment_vm" "guest" {
     size         = each.value.disk
   }
 
+  dynamic "disk" {
+    for_each = [for hdd in var.hdd[*] : hdd if hdd.guest == each.key]
+    content {
+      interface         = "scsi1"
+      datastore_id      = ""
+      path_in_datastore = disk.value.device
+      file_format       = "raw"
+      backup            = false
+      replicate         = false
+    }
+  }
+
   network_device {
     bridge = var.bridge
     model  = "virtio"
   }
 
   initialization {
-    datastore_id = var.datastore
+    vendor_data_file_id = try(proxmox_virtual_environment_file.hdd_mount[each.key].id, null)
+    datastore_id        = var.datastore
 
     ip_config {
       ipv4 {

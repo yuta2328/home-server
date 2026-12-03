@@ -9,3 +9,12 @@ vm_ids = {
   web = 201
   dev = 202
 }
+
+# Optional existing HDD. Check the device with ls -l /dev/disk/by-id/
+# and the filesystem UUID with lsblk -f on the Proxmox host.
+# hdd = {
+#   guest           = "dev"
+#   device          = "/dev/disk/by-id/ata-REPLACE_WITH_DISK_ID"
+#   filesystem_uuid = "12345678-1234-1234-1234-123456789abc"
+#   mount_point     = "/data"
+# }
