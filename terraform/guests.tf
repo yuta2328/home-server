@@ -42,7 +42,7 @@ resource "proxmox_virtual_environment_file" "hdd_mount" {
 locals {
   guests = {
     web = { cores = 2, memory = 16384, disk = 32 }
-    dev = { cores = 4, memory = 32768, disk = 128 }
+    dev = { cores = 4, memory = 16384, disk = 128 }
   }
 }
 
