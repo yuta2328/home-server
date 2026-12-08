@@ -1,0 +1,6 @@
+homepage/config/logs/
+crafty/
+.env
+uptime-kuma/
+baikal/
+changedetection/

@@ -1,0 +1,67 @@
+services:
+  nginx:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    environment:
+      BAIKAL_CALENDAR_USER: ${BAIKAL_CALENDAR_USER:-}
+      BAIKAL_CALENDAR_AUTH: ${BAIKAL_CALENDAR_AUTH:-}
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/conf.d/site.conf:/etc/nginx/conf.d/site.conf:ro
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - ./nginx/html:/usr/share/nginx/html:ro
+
+  crafty:
+    image: registry.gitlab.com/crafty-controller/crafty-4:latest
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Tokyo
+    ports:
+      - "8443:8443"
+      - "25565-25566:25565-25566"
+    volumes:
+      - ./crafty/config:/crafty/app/config
+      - ./crafty/servers:/crafty/servers
+      - /data/crafty/backups:/crafty/backups
+      - /data/crafty/logs:/crafty/logs
+      - ./crafty/import:/crafty/import
+
+  homepage:
+    image: ghcr.io/gethomepage/homepage:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HOMEPAGE_ALLOWED_HOSTS: "*"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./homepage/config:/app/config
+
+  uptime-kuma:
+    image: louislam/uptime-kuma:2
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./uptime-kuma:/app/data
+
+  baikal:
+    image: ckulka/baikal:nginx
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./baikal/config:/var/www/baikal/config
+      - ./baikal/Specific:/var/www/baikal/Specific
+      - /data/baikal/db:/var/www/baikal/Specific/db
+
+  changedetection:
+    image: ghcr.io/dgtlmoon/changedetection.io:latest
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Tokyo
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./changedetection:/datastore

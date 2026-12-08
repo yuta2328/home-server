@@ -1,0 +1,44 @@
+- Infrastructure:
+    - Proxmox:
+        href: "{{HOMEPAGE_VAR_PVE_URL}}"
+        description: Proxmox VE
+        widget:
+          type: proxmox
+          url: "{{HOMEPAGE_VAR_PVE_URL}}"
+          username: "{{HOMEPAGE_VAR_PVE_TOKEN}}"
+          password: "{{HOMEPAGE_VAR_PVE_SECRET}}"
+          node: pve
+    - web:
+        description: Web VM
+        proxmoxNode: pve
+        proxmoxVMID: 201
+    - dev:
+        description: Dev VM
+        proxmoxNode: pve
+        proxmoxVMID: 202
+
+- Server:
+    - Crafty:
+        href: "https://{{HOMEPAGE_VAR_WEB_HOST}}:8443"
+        description: Minecraft server manager
+    - Uptime Kuma:
+        href: "http://{{HOMEPAGE_VAR_WEB_HOST}}:3001"
+        description: Uptime monitor
+    - changedetection.io:
+        href: "http://{{HOMEPAGE_VAR_WEB_HOST}}:5000"
+        description: Website change monitor
+
+- Calendar:
+    - Calendar:
+        widget:
+          type: calendar
+          view: monthly
+          firstDayInWeek: sunday
+          timezone: Asia/Tokyo
+          integrations:
+            - type: ical
+              name: Baikal
+              url: http://nginx:8081/default.ics
+              color: blue
+              params:
+                showName: false

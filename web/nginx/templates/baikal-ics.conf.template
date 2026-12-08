@@ -1,0 +1,19 @@
+# Internal-only proxy (port 8081 is not published) that lets Homepage read
+# Baikal calendars as iCal: http://nginx:8081/<calendar>.ics
+server {
+    listen 8081;
+    server_name _;
+
+    resolver 127.0.0.11 valid=30s;
+    set $baikal http://baikal;
+
+    location ~ ^/([A-Za-z0-9_-]+)\.ics$ {
+        limit_except GET { deny all; }
+        proxy_pass $baikal/dav.php/calendars/${BAIKAL_CALENDAR_USER}/$1/?export;
+        proxy_set_header Authorization "Basic ${BAIKAL_CALENDAR_AUTH}";
+    }
+
+    location / {
+        return 404;
+    }
+}
